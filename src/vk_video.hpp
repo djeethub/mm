@@ -40,7 +40,7 @@ void check_d3d_result(HRESULT hr) {
             (LPTSTR)&errorText,
             0,
             NULL
-        );        
+        );
     SDL_Log("[D3D %x]: %s\n", hr, errorText);
 //    throw std::runtime_error("D3 Failed.");
 }
@@ -113,30 +113,27 @@ private:
             };
             vf.image = device.createImage(info);
             auto req = vf.image.getMemoryRequirements();
-            vk::MemoryAllocateInfo mem_alloc_info{
+            vk::MemoryAllocateInfo mem_info{
                 .allocationSize = req.size,
                 .memoryTypeIndex = findMemoryType(req.memoryTypeBits, vk::MemoryPropertyFlagBits::eDeviceLocal)
             };
-            vf.memory = device.allocateMemory(mem_alloc_info);
+            vf.memory = device.allocateMemory(mem_info);
             vf.image.bindMemory(vf.memory, 0);
 
             // Create the Upload Buffer:
-            upload_size = get_upload_size();
-            {
-                vk::BufferCreateInfo buffer_info = {
-                    .size = upload_size,
-                    .usage = vk::BufferUsageFlagBits::eTransferSrc,
-                    .sharingMode = vk::SharingMode::eExclusive
-                };
-                vf.upload_buffer = device.createBuffer(buffer_info);
-                auto req = vf.upload_buffer.getMemoryRequirements();
-                vk::MemoryAllocateInfo alloc_info = {
-                    .allocationSize = req.size,
-                    .memoryTypeIndex = findMemoryType(req.memoryTypeBits, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent)
-                };
-                vf.upload_buffer_memory = device.allocateMemory(alloc_info);
-                vf.upload_buffer.bindMemory(vf.upload_buffer_memory, 0);
-            }
+            vk::BufferCreateInfo buffer_info = {
+                .size = upload_size,
+                .usage = vk::BufferUsageFlagBits::eTransferSrc,
+                .sharingMode = vk::SharingMode::eExclusive
+            };
+            vf.upload_buffer = device.createBuffer(buffer_info);
+            req = vf.upload_buffer.getMemoryRequirements();
+            mem_info = (vk::MemoryAllocateInfo) {
+                .allocationSize = req.size,
+                .memoryTypeIndex = findMemoryType(req.memoryTypeBits, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent)
+            };
+            vf.upload_buffer_memory = device.allocateMemory(mem_info);
+            vf.upload_buffer.bindMemory(vf.upload_buffer_memory, 0);
 
             vk::ImageViewCreateInfo viewInfo{
                 .image = vf.image,     // The VkImage containing your uploaded AVFrame data
@@ -422,7 +419,7 @@ public:
         vk::FormatProperties2 props = physicalDevice.getFormatProperties2(format);
         auto features = props.formatProperties.optimalTilingFeatures;
         bool canUseYcbcr = (features & vk::FormatFeatureFlagBits::eSampledImageYcbcrConversionLinearFilter) &&
-                        ((features & vk::FormatFeatureFlagBits::eMidpointChromaSamples) || 
+                        ((features & vk::FormatFeatureFlagBits::eMidpointChromaSamples) ||
                             (features & vk::FormatFeatureFlagBits::eCositedChromaSamples));
         bool canLinear = (bool) (features & vk::FormatFeatureFlagBits::eSampledImageFilterLinear);
         bool canYcbcrLinear = (bool) (features & vk::FormatFeatureFlagBits::eSampledImageYcbcrConversionLinearFilter);
@@ -505,6 +502,8 @@ public:
         };
         auto sets = (*device).allocateDescriptorSets(alloc_info);
 
+        if (!fd.is_hwdec())
+            upload_size = get_upload_size();
         for (auto i = 0; i < N_INFLIGHT_VIDEO; i++) {
             frames[i].set = sets[i];
             init_frame(frames[i], fd, device);
@@ -801,7 +800,7 @@ public:
             imageInfo.sampler = sampler;
         }
         vf.imageView = device.createImageView(viewInfo);
-        
+
         imageInfo.imageView = vf.imageView;
         vk::WriteDescriptorSet descriptorWrites[] = {
             {
@@ -818,9 +817,9 @@ public:
         device.resetFences(*vf.copyFence);
         vk::CommandBufferBeginInfo begin_info{
             .flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit
-        };        
+        };
         vf.commandBuffer.begin(begin_info);
-        
+
         vk::ImageMemoryBarrier2 imageBarrier = {
             .srcStageMask = vk::PipelineStageFlagBits2::eNone,
             .srcAccessMask = vk::AccessFlagBits2::eNone,
@@ -844,7 +843,7 @@ public:
         vf.commandBuffer.pipelineBarrier2(dep_info);
 
         vf.commandBuffer.end();
-*/        
+*/
 /*
         uint64_t acquireKey = 1;
         uint64_t releaseKey = 0;
@@ -881,7 +880,7 @@ public:
         };
         queue.submit2(submit_info, vf.copyFence);*/
 #endif
-        
+
         vf.status = VkFrame::Upload;
     }
 
@@ -910,7 +909,7 @@ public:
 
         int offset[4]{};
         // Upload to Buffer:
-        uint8_t *map = (uint8_t *) vf.upload_buffer_memory.mapMemory(0, upload_size);
+        uint8_t *map = (uint8_t *) vf.upload_buffer_memory.mapMemory(0, vk::WholeSize);
         if (native) {
             uint8_t *src = frame->data[0];
             auto map_save = map;
@@ -1117,7 +1116,7 @@ public:
 #ifdef __linux__
         if (vf.frame_data.is_hwdec())
             return;
-#endif        
+#endif
         vector.push_back({
 #ifdef __linux__
             .semaphore = vf.semaphore,

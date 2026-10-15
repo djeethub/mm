@@ -39,10 +39,11 @@ struct ImageData {
         };
         image = device.createImage(info);
         auto req = image.getMemoryRequirements();
-        vk::MemoryAllocateInfo mem_alloc_info = {};
-        mem_alloc_info.allocationSize = req.size;
-        mem_alloc_info.memoryTypeIndex = findMemoryType(req.memoryTypeBits, vk::MemoryPropertyFlagBits::eDeviceLocal);
-        memory = device.allocateMemory(mem_alloc_info);
+        vk::MemoryAllocateInfo mem_info{
+            .allocationSize = req.size,
+            .memoryTypeIndex = findMemoryType(req.memoryTypeBits, vk::MemoryPropertyFlagBits::eDeviceLocal)
+        };
+        memory = device.allocateMemory(mem_info);
         image.bindMemory(memory, 0);
 
         vk::ImageViewCreateInfo viewInfo{
@@ -73,11 +74,11 @@ struct ImageData {
         };
         up_buffer = device.createBuffer(buffer_info);
         req = up_buffer.getMemoryRequirements();
-        vk::MemoryAllocateInfo alloc_info = {
+        mem_info = (vk::MemoryAllocateInfo) {
             .allocationSize = req.size,
             .memoryTypeIndex = findMemoryType(req.memoryTypeBits, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent)
         };
-        up_memory = device.allocateMemory(alloc_info);
+        up_memory = device.allocateMemory(mem_info);
         up_buffer.bindMemory(up_memory, 0);
     }
 };

@@ -36,7 +36,7 @@ public:
 
         // 2. Build a pattern describing what you want
         FcPattern* pattern = FcPatternBuild(
-            nullptr, 
+            nullptr,
             FC_FAMILY, FcTypeString, family_name,
             FC_STYLE, FcTypeString, style_name,
             (char*)0
@@ -72,7 +72,7 @@ public:
         FcConfigDestroy(config);
         FcFini();
         return out_path;
-    }        
+    }
 */
     void init(SDL_Window *window, ImGui_ImplVulkan_InitInfo& init_info)
     {
@@ -115,7 +115,7 @@ public:
         // 4. Fallback safeguard: If files are missing, default back to ProggyClean safely
         if (uiFont == nullptr)  uiFont  = io.Fonts->AddFontDefaultVector();
         if (osdFont == nullptr) osdFont = io.Fonts->AddFontDefaultVector();
-//            if (subtitleFont == nullptr) subtitleFont = io.Fonts->AddFontDefault();            
+//            if (subtitleFont == nullptr) subtitleFont = io.Fonts->AddFontDefault();
     }
 
     static void DrawTextWithOutline(ImDrawList* draw_list, ImFont* font, float font_size, ImVec2 screen_pos, const char* text, ImU32 text_color, ImU32 outline_color, float stroke_thickness) {
@@ -123,14 +123,14 @@ public:
         for (float x = -stroke_thickness; x <= stroke_thickness; x += stroke_thickness) {
             for (float y = -stroke_thickness; y <= stroke_thickness; y += stroke_thickness) {
                 if (x == 0.0f && y == 0.0f) continue; // Skip the exact center
-                
+
                 draw_list->AddText(font, font_size, ImVec2(screen_pos.x + x, screen_pos.y + y), outline_color, text);
             }
         }
 
         // Overlay the pristine main text inside the middle slot
         draw_list->AddText(font, font_size, screen_pos, text_color, text);
-    }        
+    }
 
     static void DrawTextWithShadow(ImDrawList* draw_list, ImFont* font, float font_size, ImVec2 screen_pos, const char* text, ImU32 text_color, ImU32 outline_color, float stroke_thickness, float wrap_width = -1.0f) {
         draw_list->AddText(font, font_size, ImVec2(screen_pos.x + stroke_thickness, screen_pos.y + stroke_thickness), outline_color, text, nullptr, wrap_width);
@@ -168,11 +168,11 @@ public:
 //                ImGui::Text(noti_text.c_str());
             ImGui::PushFont(osdFont);
             DrawTextWithOutline(
-                draw_list, 
-                ImGui::GetFont(), 
+                draw_list,
+                ImGui::GetFont(),
                 ImGui::GetFontSize() * 1.5f, // Scaled slightly larger for OSD
-                osd_pos, 
-                noti_text.c_str(), 
+                osd_pos,
+                noti_text.c_str(),
                 IM_COL32(255, 255, 255, 255), // Pure White Text
                 IM_COL32(0, 0, 0, 200),       // Soft Transparent Black Outline
                 1.2f                          // outline stroke thickness
@@ -190,9 +190,7 @@ public:
                     ImGuiWindowFlags_NoFocusOnAppearing |
                     ImGuiWindowFlags_NoNav |
                     ImGuiWindowFlags_NoMove);
-        if (ImGui::IsWindowHovered()) {
-            seek();
-        }
+        seek();
         ImGui::End();
 
         if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {

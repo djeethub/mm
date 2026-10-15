@@ -70,7 +70,7 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
             return SDL_APP_SUCCESS;
 
         case SDL_EVENT_MOUSE_MOTION:
-            state->action_tp = std::chrono::steady_clock::now();
+            state->action = true;
             SDL_ShowCursor();
             break;
 

@@ -67,9 +67,10 @@ public:
     bool is_loop = true;
     MediaMode media_mode;
     ff::time_point action_tp;
+    bool action = true;
     double seek_time;
-    int frames_actual;
-    int frames_total;
+    size_t frames_actual;
+    size_t frames_total;
     double elapsed;
 
     ~AppState() {
@@ -86,7 +87,7 @@ public:
         if (!gpu.init(window))
             return false;
 
-        ImGui_ImplVulkan_InitInfo imgui_info = {};
+        ImGui_ImplVulkan_InitInfo imgui_info{};
         gpu.fill_init_info(imgui_info);
         gui.init(window, imgui_info);
         return true;
@@ -382,7 +383,7 @@ public:
             {
                 if (reset)
                     clear_frame_buffers();
-                auto now = std::chrono::steady_clock::now();
+                ff::time_point now = std::chrono::steady_clock::now();
                 elapsed += get_play_time(now) - ts;
                 seek_time = ts;
                 video.seek_time = ts;
@@ -446,14 +447,14 @@ public:
         return -1;
     }
 
-    void check_audio_frame() {
+    void check_audio_frame(ff::time_point now) {
         AVFrame *frame;
         while (video.audio_frame_queue.try_dequeue(frame))
         {
             if (is_seeking) {
                 is_seeking = false;
                 auto frame_time = frame->pts * video.get_audio_time_base();
-                video.set_play_time(frame_time);
+                video.set_play_time(frame_time, now);
             }
             if (av_sample_fmt_is_planar(static_cast<AVSampleFormat>(frame->format))) {
                 // Perfect for FLTP (extracts from any standard video file container)
@@ -682,13 +683,15 @@ public:
         SDL_AppResult result = SDL_APP_CONTINUE;
 
         gui.draw([&](){
-            auto duration = video.get_duration();
-            if (duration > 0.5) {
-                auto play_time = get_play_time();
-                float v = play_time / duration;
-                ImGui::SetNextItemWidth(-1.0f);
-                if (ImGui::SliderFloat("##Seek", &v, 0.0f, 1.0f, std::format("{} / {}", gui.time_str(play_time), gui.time_str(duration - play_time)).c_str())) {
-                    seek_ratio(v);
+            if (ImGui::IsWindowHovered() || media_mode == MediaMode::Sound) {
+                auto duration = video.get_duration();
+                if (duration > 0.5) {
+                    auto play_time = get_play_time();
+                    float v = play_time / duration;
+                    ImGui::SetNextItemWidth(-1.0f);
+                    if (ImGui::SliderFloat("##Seek", &v, 0.0f, 1.0f, std::format("{} / {}", gui.time_str(play_time), gui.time_str(duration - play_time)).c_str())) {
+                        seek_ratio(v);
+                    }
                 }
             }
         }, [&](){
@@ -755,9 +758,9 @@ public:
 
     void render() {
         if (!video.is_paused) {
-            check_audio_frame();
             check_subtitle();
             ff::time_point now = std::chrono::steady_clock::now();
+            check_audio_frame(now);
             auto play_time = video.get_play_time(now);
             while (gpu.check_next_frame(play_time)) {
                 ff::AvFrameData data = fetch_video_frame(play_time);
@@ -783,7 +786,10 @@ public:
                 }
             }, app_sub);
 
-            if (!ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) && (now - action_tp).count() > N_IDLE_DELAY) {
+            if (action) {
+                action = false;
+                action_tp = now;
+            } else if (!ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) && (now - action_tp).count() > N_IDLE_DELAY) {
                 SDL_HideCursor();
             }
         }
