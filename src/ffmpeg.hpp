@@ -27,7 +27,7 @@ enum Status {
 };
 
 const auto LARGE_INTERVAL = 777777.7;
-const double PRELOAD_TIME  = 0.2;
+const double PRELOAD_TIME  = 0.6;
 
 struct Subtitle {
     std::string text;
@@ -301,8 +301,7 @@ public:
             close();
             return false;
         }
-//        start_time = format_ctx->start_time == AV_NOPTS_VALUE ? 0.0 : static_cast<double>(format_ctx->start_time) / AV_TIME_BASE;
-        start_time = 0;
+        start_time = 0;//format_ctx->start_time == AV_NOPTS_VALUE ? 0.0 : static_cast<double>(format_ctx->start_time) / AV_TIME_BASE;
         duration = format_ctx->duration == AV_NOPTS_VALUE ? LARGE_INTERVAL : static_cast<double>(format_ctx->duration) / AV_TIME_BASE;
         if (!packet) packet = av_packet_alloc();
         if (!frame) frame = frame_pool.alloc();

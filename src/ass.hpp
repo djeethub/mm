@@ -230,7 +230,7 @@ public:
         // 1. Initialize your standard libass environment
         load_embedded_fonts(format_ctx);
         ass_renderer = ass_renderer_init(ass_library);
-        ass_set_fonts(ass_renderer, nullptr, "Sans", 1, nullptr, 0);
+        ass_set_fonts(ass_renderer, nullptr, nullptr, ASS_FONTPROVIDER_AUTODETECT, nullptr, 0);
         ass_set_storage_size(ass_renderer, width, height);
         ass_set_frame_size(ass_renderer, wnd_w, wnd_h); // Match your window canvas size
 //        ass_set_hinting(ass_renderer, ASS_HINTING_NATIVE);

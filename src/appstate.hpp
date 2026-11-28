@@ -131,10 +131,10 @@ public:
         }, app_sub);
         gpu.discard_pending();
 
-        AVFrame *frame;
         ff::AvFrameData fd;
         while (video.video_frame_queue.try_dequeue(fd))
             ;
+        AVFrame *frame;
         while (video.audio_frame_queue.try_dequeue(frame))
             ff::frame_recycle(frame);
         ff::AVSubtitle_ *sub;
@@ -447,23 +447,36 @@ public:
         return -1;
     }
 
-    void check_audio_frame(ff::time_point now) {
-        AVFrame *frame;
-        while (video.audio_frame_queue.try_dequeue(frame))
-        {
+    void check_audio_frame(double play_time, ff::time_point now) {
+        while (auto pp = video.audio_frame_queue.peek()) {
+            AVFrame *frame = *pp;
+            auto frame_time = frame->pts * video.get_audio_time_base();
             if (is_seeking) {
                 is_seeking = false;
-                auto frame_time = frame->pts * video.get_audio_time_base();
-                video.set_play_time(frame_time, now);
+//                play_time = frame_time;
+                video.set_play_time(play_time, now);
             }
-            if (av_sample_fmt_is_planar(static_cast<AVSampleFormat>(frame->format))) {
-                // Perfect for FLTP (extracts from any standard video file container)
-                SDL_PutAudioStreamPlanarData(audio_stream, (const void * const *)frame->data, frame->ch_layout.nb_channels, frame->nb_samples);
-            } else {
-                // Perfect for packed/interleaved layouts (like FLT, S16, S32)
-                int size_in_bytes = frame->nb_samples * frame->ch_layout.nb_channels * av_get_bytes_per_sample(static_cast<AVSampleFormat>(frame->format));
-                SDL_PutAudioStreamData(audio_stream, frame->data[0], size_in_bytes);
+            auto queued = SDL_GetAudioStreamQueued(audio_stream);
+            if (queued >= 0) {
+                auto bytes_per_sample = frame->ch_layout.nb_channels * av_get_bytes_per_sample(static_cast<AVSampleFormat>(frame->format));
+                frame_time -= (double) queued / (frame->sample_rate * bytes_per_sample);
+                if (frame_time <= play_time) {
+                    if (play_time - frame_time > 0.01) {
+                        play_time = frame_time;
+                        video.set_play_time(play_time, now);
+                    }
+                    if (av_sample_fmt_is_planar(static_cast<AVSampleFormat>(frame->format))) {
+                        // Perfect for FLTP (extracts from any standard video file container)
+                        SDL_PutAudioStreamPlanarData(audio_stream, (const void * const *)frame->data, frame->ch_layout.nb_channels, frame->nb_samples);
+                    } else {
+                        // Perfect for packed/interleaved layouts (like FLT, S16, S32)
+                        int size_in_bytes = frame->nb_samples * bytes_per_sample;
+                        SDL_PutAudioStreamData(audio_stream, frame->data[0], size_in_bytes);
+                    }
+                } else
+                    break;
             }
+            video.audio_frame_queue.pop();
             ff::frame_recycle(frame);
         }
     }
@@ -472,9 +485,9 @@ public:
         ff::AvFrameData data;
         while (auto pp = video.video_frame_queue.peek())
         {
-            if (is_seeking && !video.is_audio()) {
-                play_time = pp->play_time;
+            if (is_seeking) {
                 is_seeking = false;
+//                play_time = pp->play_time;
                 video.set_play_time(play_time);
             }
             if (!data.frame || pp->play_time <= play_time) {
@@ -760,8 +773,8 @@ public:
         if (!video.is_paused) {
             check_subtitle();
             ff::time_point now = std::chrono::steady_clock::now();
-            check_audio_frame(now);
             auto play_time = video.get_play_time(now);
+            check_audio_frame(play_time, now);
             while (gpu.check_next_frame(play_time)) {
                 ff::AvFrameData data = fetch_video_frame(play_time);
                 if (data.frame) {
@@ -772,6 +785,7 @@ public:
                         auto duration = video.get_duration();
                         if (duration <= play_time) {
                             if (is_loop && duration > 0.5 && seek(video.get_start_time(), false)) {
+                                return;
                             } else
                                 set_video_play(false);
                         }
